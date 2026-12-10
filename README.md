@@ -3,7 +3,7 @@
 OpenWrt 上的 AirPlay / AirPlay 2 音频接收器，带 LuCI 界面。
 
 - 上游：<https://github.com/mikebrady/shairport-sync>
-- 当前版本：**shairport-sync 5.8.1 + nqptp 1.2.9**（OpenSSL 构建，含 AirPlay 2）
+- 当前版本：**shairport-sync 5.8.2 + nqptp 1.2.9**（OpenSSL 构建，含 AirPlay 2）
 - 支持：OpenWrt master / snapshot（apk）与 24.10 / 23.05（opkg）
 - 现成安装包：<https://github.com/NetForgeCN/luci-app-airplay2/releases>
   - `v5.1.1`：master / snapshot 的 `.apk`（`airplay2` / `nqptp` 带架构后缀，`luci-*` 不带）
@@ -13,7 +13,7 @@ OpenWrt 上的 AirPlay / AirPlay 2 音频接收器，带 LuCI 界面。
 
 | 包 | 说明 |
 | --- | --- |
-| `airplay2` | shairport-sync 5.8.1，装为 `/usr/bin/airplay2`，OpenSSL + AirPlay 2 |
+| `airplay2` | shairport-sync 5.8.2，装为 `/usr/bin/airplay2`，OpenSSL + AirPlay 2 |
 | `nqptp` | AirPlay 2 时间同步伴侣（1.2.9，smi11） |
 | `luci-app-airplay2` | LuCI 界面（含中文翻译） |
 
@@ -72,13 +72,13 @@ Releases 里 `airplay2` / `nqptp` 的包名带架构后缀（`x86_64` / `aarch64
 
 ```sh
 # 电脑上
-scp nqptp-1.2.9-r1_<arch>.apk airplay2-5.8.1-r1_<arch>.apk \
+scp nqptp-1.2.9-r1_<arch>.apk airplay2-5.8.2-r1_<arch>.apk \
     luci-app-airplay2-1.0.0-r1.apk luci-i18n-airplay2-zh-cn.apk root@<IP>:/tmp/
 
 # 路由器上
 apk update
 cd /tmp
-apk add --allow-untrusted ./nqptp-1.2.9-r1_<arch>.apk ./airplay2-5.8.1-r1_<arch>.apk \
+apk add --allow-untrusted ./nqptp-1.2.9-r1_<arch>.apk ./airplay2-5.8.2-r1_<arch>.apk \
     ./luci-app-airplay2-1.0.0-r1.apk ./luci-i18n-airplay2-zh-cn.apk
 ```
 
@@ -89,7 +89,7 @@ apk add --allow-untrusted ./nqptp-1.2.9-r1_<arch>.apk ./airplay2-5.8.1-r1_<arch>
 ```sh
 opkg update
 cd /tmp
-opkg install nqptp_1.2.9-r1_<架构>.ipk airplay2_5.8.1-r1_<架构>.ipk luci-app-airplay2_1.0.0-r1_all.ipk
+opkg install nqptp_1.2.9-r1_<架构>.ipk airplay2_5.8.2-r1_<架构>.ipk luci-app-airplay2_1.0.0-r1_all.ipk
 ```
 
 ### 两者共通
