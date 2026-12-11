@@ -48,6 +48,7 @@ jobs:
             -v "$PWD:/feed" \
             -v "$PWD/out:/out" \
             -e "ARCH=$ARCH" \
+            -e "SDK=$SDK" \
             "ghcr.io/openwrt/sdk:${ARCH}-${SDK}" -c '
               set -eo pipefail
               mkdir -p /out
@@ -85,19 +86,22 @@ jobs:
                    package/luci-app-airplay2/compile V=s -j$(nproc)
 
               echo "=== artifacts ==="
-              # 两个架构编出来的包同名（airplay2-5.8.2-r1.apk 等），直接把 /out 一起传上去
-              # 会让后一个上传的覆盖前一个（replacesArtifacts），Release 里就只剩一个架构、
-              # 而且看不出是哪个。所以架构相关的包加 _<arch> 后缀；luci-* 与架构无关，保持原名。
+              # 资产名统一为 *-openwrt-<SDK>.apk，后缀明确表达适用的 OpenWrt 版本，
+              # 与 buddycompile 等下游库的一整套正则对齐（同一后缀、同一批资产）。
               #
-              # luci-i18n-* 是个例外：它的版本串是构建时间戳（如 -0.261211.02400），
-              # 两个架构并发构建会落在不同分钟，产出两个不同文件名，于是谁也覆盖不了谁，
-              # Release 里就留下两份内容相同的翻译包。统一成固定名让它跟架构、时间都无关。
+              # 两个架构编出来的包同名（airplay2-5.8.2-r1.apk 等），若都传上去会互相
+              # 覆盖（replacesArtifacts），Release 里就只剩一个架构、且看不出是哪个。
+              # 所以架构相关的包加 _<arch> 标记；luci-* 与架构无关，保持原名。
+              #
+              # luci-i18n-* 的版本串是构建时间戳（如 -0.261211.02400），两个架构并发
+              # 会落在不同分钟、产出两个不同文件名，于是谁也覆盖不了谁，Release 里留下
+              # 两份内容相同的翻译包。统一成固定名让它跟架构、时间都无关。
               while IFS= read -r f; do
                 base="$(basename "$f")"; ext="${base##*.}"; stem="${base%.*}"
                 case "$base" in
-                  luci-i18n-*) cp -v "$f" "/out/luci-i18n-airplay2-zh-cn.$ext" ;;
-                  luci-*)      cp -v "$f" "/out/$base" ;;
-                  *)           cp -v "$f" "/out/${stem}_${ARCH}.${ext}" ;;
+                  luci-i18n-*) cp -v "$f" "/out/luci-i18n-airplay2-zh-cn-openwrt-${SDK}.$ext" ;;
+                  luci-*)      cp -v "$f" "/out/${stem}-openwrt-${SDK}.$ext" ;;
+                  *)           cp -v "$f" "/out/${stem}_${ARCH}-openwrt-${SDK}.$ext" ;;
                 esac
               done < <(find bin/packages -path "*packages_ci*" \( -name "*.apk" -o -name "*.ipk" \) -type f)
               ls -la /out
@@ -119,6 +123,14 @@ jobs:
           allowUpdates: true
           replacesArtifacts: true
           artifacts: "out/*"
+          # Fixed provenance header, prepended by GitHub to the generated notes.
+          # The tag name alone cannot tell a reader which OpenWrt branch/SDK built
+          # these apks; spell it out so a release is self-describing.
+          body: |
+            **构建分支**：`openwrt-25.12`
+            **OpenWrt SDK**：25.12.6（commit `${{ github.sha }}`）
+            **适用固件**：OpenWrt 25.12.x，x86_64 / aarch64_generic
+            ---
           # A tag push fills in nothing by itself: the annotated tag message lives
           # in the tag object and never reaches the release, so v5.1.1 published
           # with an empty body. Build the notes from the commits since the
