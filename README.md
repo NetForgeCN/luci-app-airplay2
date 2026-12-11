@@ -22,7 +22,7 @@ OpenWrt 25.12.x 上的 AirPlay / AirPlay 2 音频接收器，带 LuCI 界面。�
 | 包管理器 | apk | apk（25.12 起 opkg 已被移除） | 只保留 apk 安装说明与 `.apk` 产物 |
 | 音频门控 | 真实包 `audio-support` / `video-support` | 仍是 kconfig 符号 `@AUDIO_SUPPORT`（`target/Config.in` + `sound.mk`） | `airplay2/Makefile` 固定为 `@AUDIO_SUPPORT`，去掉所有 master 的自适应探测 |
 | ffmpeg | `libffmpeg` 提供 `libffmpeg-full` 别名，`FFMPEG_LIBDRM` 默认 y，经 `libdrm` 依赖 `video-support` | `libffmpeg-full` 仍是真包，没有 `FFMPEG_LIBDRM` → `libdrm` → `video-support` 传播 | 删除 `+video-support` 及相关条件；`+libffmpeg-full` 保持不变 |
-| SDK 镜像 | `SNAPSHOT` | `x86_64-25.12.6` / `aarch64_generic-25.12.6` | CI matrix 固定到 25.12.6，两个 tag 均已核对存在于官方 GHCR |
+| SDK 镜像 | `SNAPSHOT` | `x86_64-25.12.6` | CI matrix 固定到 25.12.6；aarch64_generic 为省 CI 时间已在 matrix 中注释，取消注释即可恢复 |
 | 官方 nqptp | 1.2.4（smi10） | **仍是 1.2.4（smi10）**，与 master 相同 | 自带 1.2.9（smi11）必须保留；这不是 master 专属处理 |
 
 最后一行最容易误判：OpenWrt 官方 `packages` 的 `openwrt-25.12` 分支里 `net/nqptp/Makefile` 仍是 1.2.4。shairport-sync 5.x 需要 smi11，用官方那份会“连得上但没声音”。所以必须装本仓库的 nqptp，或先卸载官方那份，避免同名包冲突。
@@ -66,7 +66,7 @@ make menuconfig && make -j$(nproc)
 
 ### 方式三：CI / SDK
 
-`.github/workflows/build-packages.yml` 直接在 `ghcr.io/openwrt/sdk:<arch>-25.12.6` 容器里构建：
+`.github/workflows/build-packages.yml` 直接在 `ghcr.io/openwrt/sdk:<arch>-25.12.6` 容器里构建；当前只启用 `x86_64`，其它架构的 matrix 项已注释以节省编译时间：
 
 - 25.12.6 的 release SDK 已经解包好，脚本仍兼容镜像里残留的 `setup.sh`
 - `feeds install` 不会改 `.config`，必须显式写入 `CONFIG_PACKAGE_airplay2=y` 等，否则 `make package/xxx/compile` 会静默跳过却报成功
@@ -75,18 +75,22 @@ make menuconfig && make -j$(nproc)
 
 ## 在已装好的设备上安装（apk）
 
-Releases 里 `airplay2` / `nqptp` 的包名带架构后缀（`x86_64` / `aarch64_generic`），`luci-*` 与架构无关、保持原名：
+Releases 里 `airplay2` / `nqptp` 的包名带架构后缀（当前 CI 只产出 `x86_64`；旧版本可能还留着 `aarch64_generic` 资产），`luci-*` 与架构无关、保持原名：
 
 ```sh
 # 电脑上
-scp nqptp-1.2.9-r1_<arch>.apk airplay2-5.8.2-r1_<arch>.apk \
-    luci-app-airplay2-1.0.0-r2.apk luci-i18n-airplay2-zh-cn.apk root@<IP>:/tmp/
+scp nqptp-1.2.9-r1_x86_64-openwrt-25.12.6.apk \
+    airplay2-5.8.2-r1_x86_64-openwrt-25.12.6.apk \
+    luci-app-airplay2-1.0.0-r2-openwrt-25.12.6.apk \
+    luci-i18n-airplay2-zh-cn-openwrt-25.12.6.apk root@<IP>:/tmp/
 
 # 路由器上
 apk update
 cd /tmp
-apk add --allow-untrusted ./nqptp-1.2.9-r1_<arch>.apk ./airplay2-5.8.2-r1_<arch>.apk \
-    ./luci-app-airplay2-1.0.0-r2.apk ./luci-i18n-airplay2-zh-cn.apk
+apk add --allow-untrusted ./nqptp-1.2.9-r1_x86_64-openwrt-25.12.6.apk \
+    ./airplay2-5.8.2-r1_x86_64-openwrt-25.12.6.apk \
+    ./luci-app-airplay2-1.0.0-r2-openwrt-25.12.6.apk \
+    ./luci-i18n-airplay2-zh-cn-openwrt-25.12.6.apk
 ```
 
 自己编译的包没有签名，必须加 `--allow-untrusted`。若设备上已装官方 `nqptp` 1.2.4，先 `apk del nqptp`。
