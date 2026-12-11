@@ -48,11 +48,15 @@ jobs:
             -v "$PWD:/feed" \
             -v "$PWD/out:/out" \
             -e "ARCH=$ARCH" \
-            -e "SDK=$SDK" \
+            -e "OWRT_VER=$SDK" \
             "ghcr.io/openwrt/sdk:${ARCH}-${SDK}" -c '
               set -eo pipefail
               mkdir -p /out
 
+              # The OpenWrt version arrives as OWRT_VER. Do NOT reuse the name
+              # SDK for it: the SDK image already assigns SDK to the SDK root
+              # path just below, which would clobber the version string.
+              #
               # Release SDK images unpack the SDK into /builder; some builds
               # still ship a setup.sh that downloads it. Handle both.
               cd /builder
@@ -99,9 +103,9 @@ jobs:
               while IFS= read -r f; do
                 base="$(basename "$f")"; ext="${base##*.}"; stem="${base%.*}"
                 case "$base" in
-                  luci-i18n-*) cp -v "$f" "/out/luci-i18n-airplay2-zh-cn-openwrt-${SDK}.$ext" ;;
-                  luci-*)      cp -v "$f" "/out/${stem}-openwrt-${SDK}.$ext" ;;
-                  *)           cp -v "$f" "/out/${stem}_${ARCH}-openwrt-${SDK}.$ext" ;;
+                  luci-i18n-*) cp -v "$f" "/out/luci-i18n-airplay2-zh-cn-openwrt-${OWRT_VER}.$ext" ;;
+                  luci-*)      cp -v "$f" "/out/${stem}-openwrt-${OWRT_VER}.$ext" ;;
+                  *)           cp -v "$f" "/out/${stem}_${ARCH}-openwrt-${OWRT_VER}.$ext" ;;
                 esac
               done < <(find bin/packages -path "*packages_ci*" \( -name "*.apk" -o -name "*.ipk" \) -type f)
               ls -la /out
