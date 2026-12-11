@@ -73,13 +73,13 @@ Releases 里 `airplay2` / `nqptp` 的包名带架构后缀（`x86_64` / `aarch64
 ```sh
 # 电脑上
 scp nqptp-1.2.9-r1_<arch>.apk airplay2-5.8.2-r1_<arch>.apk \
-    luci-app-airplay2-1.0.0-r1.apk luci-i18n-airplay2-zh-cn.apk root@<IP>:/tmp/
+    luci-app-airplay2-1.0.0-r2.apk luci-i18n-airplay2-zh-cn.apk root@<IP>:/tmp/
 
 # 路由器上
 apk update
 cd /tmp
 apk add --allow-untrusted ./nqptp-1.2.9-r1_<arch>.apk ./airplay2-5.8.2-r1_<arch>.apk \
-    ./luci-app-airplay2-1.0.0-r1.apk ./luci-i18n-airplay2-zh-cn.apk
+    ./luci-app-airplay2-1.0.0-r2.apk ./luci-i18n-airplay2-zh-cn.apk
 ```
 
 自己编译的包没有签名，必须加 `--allow-untrusted`。
