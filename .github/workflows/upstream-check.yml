@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [main]
+    branches: [openwrt-25.12]
     paths:
       - "scripts/check_upstream.py"
       - ".github/workflows/upstream-check.yml"
@@ -97,7 +97,7 @@ jobs:
           git commit -m "$title"
           git push -f origin "$branch"
 
-          if gh pr create --base main --head "$branch" --title "$title" --body-file upstream-report.md; then
+          if gh pr create --base openwrt-25.12 --head "$branch" --title "$title" --body-file upstream-report.md; then
             exit 0
           fi
 
@@ -108,7 +108,7 @@ jobs:
           {
             echo "上游有更新，自动分支已经推好，但当前仓库不允许 GitHub Actions 开 PR，所以只能发 issue 通知。"
             echo ""
-            echo "手动开 PR：<https://github.com/${GITHUB_REPOSITORY}/compare/main...${branch}?expand=1>"
+            echo "手动开 PR：<https://github.com/${GITHUB_REPOSITORY}/compare/openwrt-25.12...${branch}?expand=1>"
             echo ""
             cat upstream-report.md
           } > issue-body.md

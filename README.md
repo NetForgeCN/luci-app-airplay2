@@ -1,13 +1,11 @@
 # luci-app-airplay2 (shairport-sync)
 
-OpenWrt 上的 AirPlay / AirPlay 2 音频接收器，带 LuCI 界面。
+OpenWrt 25.12.x 上的 AirPlay / AirPlay 2 音频接收器，带 LuCI 界面。已在 **OpenWrt 25.12.6** 上按官方 SDK 适配。
 
 - 上游：<https://github.com/mikebrady/shairport-sync>
 - 当前版本：**shairport-sync 5.8.2 + nqptp 1.2.9**（OpenSSL 构建，含 AirPlay 2）
-- 支持：OpenWrt master / snapshot（apk）与 24.10 / 23.05（opkg）
-- 现成安装包：<https://github.com/NetForgeCN/luci-app-airplay2/releases>
-  - `v5.2.0`：master / snapshot 的 `.apk`（shairport-sync 5.6.3 → 5.8.2；`airplay2` / `nqptp` 带架构后缀，`luci-*` 不带）
-  - `v5.0.0`：24.10 / 23.05 的 `.ipk`
+- 支持：**OpenWrt 25.12.x（apk）**。本分支不再兼容 master/snapshot，也不再覆盖 24.10 / 23.05 的 opkg 用法。
+- 现成安装包：见本仓库 Releases（由 `openwrt-25.12` 分支构建，产物为 `.apk`）。
 
 ## 本仓库提供的包
 
@@ -17,23 +15,34 @@ OpenWrt 上的 AirPlay / AirPlay 2 音频接收器，带 LuCI 界面。
 | `nqptp` | AirPlay 2 时间同步伴侣（1.2.9，smi11） |
 | `luci-app-airplay2` | LuCI 界面（含中文翻译） |
 
-`main` 分支一份 Makefile 自适应 master 与 24.10/23.05：自动检测音频门控代际（24.10 的 kconfig 符号 `AUDIO_SUPPORT` 与 master 的 `audio-support` / `video-support` 真实包），检测不到就不加门控；master 用 apk（`.apk`），24.10 用 opkg（`.ipk`）。`openwrt-24.10` 分支是 24.10 的独立快照。
+## 25.12 与 master 的关键差异（改了什么）
+
+| 项 | master | 25.12.6 | 本分支处理 |
+| --- | --- | --- | --- |
+| 包管理器 | apk | apk（25.12 起 opkg 已被移除） | 只保留 apk 安装说明与 `.apk` 产物 |
+| 音频门控 | 真实包 `audio-support` / `video-support` | 仍是 kconfig 符号 `@AUDIO_SUPPORT`（`target/Config.in` + `sound.mk`） | `airplay2/Makefile` 固定为 `@AUDIO_SUPPORT`，去掉所有 master 的自适应探测 |
+| ffmpeg | `libffmpeg` 提供 `libffmpeg-full` 别名，`FFMPEG_LIBDRM` 默认 y，经 `libdrm` 依赖 `video-support` | `libffmpeg-full` 仍是真包，没有 `FFMPEG_LIBDRM` → `libdrm` → `video-support` 传播 | 删除 `+video-support` 及相关条件；`+libffmpeg-full` 保持不变 |
+| SDK 镜像 | `SNAPSHOT` | `x86_64-25.12.6` / `aarch64_generic-25.12.6` | CI matrix 固定到 25.12.6，两个 tag 均已核对存在于官方 GHCR |
+| 官方 nqptp | 1.2.4（smi10） | **仍是 1.2.4（smi10）**，与 master 相同 | 自带 1.2.9（smi11）必须保留；这不是 master 专属处理 |
+
+最后一行最容易误判：OpenWrt 官方 `packages` 的 `openwrt-25.12` 分支里 `net/nqptp/Makefile` 仍是 1.2.4。shairport-sync 5.x 需要 smi11，用官方那份会“连得上但没声音”。所以必须装本仓库的 nqptp，或先卸载官方那份，避免同名包冲突。
 
 ## 安装
 
 ### 方式一：作为 feed 编译（推荐）
 
 ```sh
-cd <openwrt 源码树>
+cd <openwrt 25.12 源码树>
 
 # feeds.conf 只能追加，不要覆盖（覆盖掉官方 feed 会导致依赖全部解析不到）
 [ -f feeds.conf ] || cp feeds.conf.default feeds.conf
 grep -q 'src-git airplay2' feeds.conf || \
-  echo 'src-git airplay2 https://github.com/NetForgeCN/luci-app-airplay2.git;main' >> feeds.conf
+  echo 'src-git airplay2 https://github.com/NetForgeCN/luci-app-airplay2.git;openwrt-25.12' >> feeds.conf
 
 ./scripts/feeds update -a
-./scripts/feeds install -a
-./scripts/feeds uninstall nqptp                      # 清掉官方那份 1.2.4
+# 只安装需要的包；不要跑 feeds install -a，那会把官方 nqptp 1.2.4 一起装进来
+# 如果你之前装过官方 nqptp，先清掉同名包（未装过则无副作用）
+./scripts/feeds uninstall nqptp 2>/dev/null || true
 ./scripts/feeds install -p airplay2 airplay2 nqptp luci-app-airplay2
 
 make menuconfig
@@ -42,31 +51,29 @@ make menuconfig
 make -j$(nproc)
 ```
 
-产物：master 在 `bin/packages/<架构>/airplay2/*.apk`，24.10 是 `*.ipk`。
+产物：`bin/packages/<架构>/airplay2/*.apk`。
 
 ### 方式二：直接放进 package/
 
 ```sh
 cd package/
-git clone https://github.com/NetForgeCN/luci-app-airplay2.git
+git clone -b openwrt-25.12 https://github.com/NetForgeCN/luci-app-airplay2.git
 cd ..
 make menuconfig && make -j$(nproc)
 ```
 
 `package/` 下的包属于 core 级别，天然优先于所有 feed；若之前 `feeds install` 过官方 nqptp，先 `./scripts/feeds uninstall nqptp` 清掉同名的那份。
 
-### 方式三：用 CI / SDK 编译
+### 方式三：CI / SDK
 
-`.github/workflows/build-packages.yml` 直接在 `ghcr.io/openwrt/sdk:<arch>-SNAPSHOT` 容器里构建：
+`.github/workflows/build-packages.yml` 直接在 `ghcr.io/openwrt/sdk:<arch>-25.12.6` 容器里构建：
 
-- snapshot 镜像不自带 SDK，需要先跑镜像里的 `setup.sh` 下载解压
+- 25.12.6 的 release SDK 已经解包好，脚本仍兼容镜像里残留的 `setup.sh`
 - `feeds install` 不会改 `.config`，必须显式写入 `CONFIG_PACKAGE_airplay2=y` 等，否则 `make package/xxx/compile` 会静默跳过却报成功
 - 产物是 `.apk`，上传时按目录取，不要写 `*.ipk`
 - `.github/workflows/verify.yml` 在 push / PR 上跑 Python、shell、JS 语法与 JSON/YAML 解析；rpcd ACL 只放行精确的 `/proc/asound/cards` 读取和 `bluealsa-aplay -l` 命令行，不给整个可执行文件的裸 `exec`
 
-## 在已装好的设备上安装
-
-### master（apk）
+## 在已装好的设备上安装（apk）
 
 Releases 里 `airplay2` / `nqptp` 的包名带架构后缀（`x86_64` / `aarch64_generic`），`luci-*` 与架构无关、保持原名：
 
@@ -82,17 +89,9 @@ apk add --allow-untrusted ./nqptp-1.2.9-r1_<arch>.apk ./airplay2-5.8.2-r1_<arch>
     ./luci-app-airplay2-1.0.0-r2.apk ./luci-i18n-airplay2-zh-cn.apk
 ```
 
-自己编译的包没有签名，必须加 `--allow-untrusted`。
+自己编译的包没有签名，必须加 `--allow-untrusted`。若设备上已装官方 `nqptp` 1.2.4，先 `apk del nqptp`。
 
-### 24.10 / 23.05（opkg）
-
-```sh
-opkg update
-cd /tmp
-opkg install nqptp_1.2.9-r1_<架构>.ipk airplay2_5.8.2-r1_<架构>.ipk luci-app-airplay2_1.0.0-r1_all.ipk
-```
-
-### 两者共通
+### 启动与校验
 
 ```sh
 nqptp -V                     # 必须显示 smi11
@@ -100,7 +99,7 @@ nqptp -V                     # 必须显示 smi11
 /etc/init.d/airplay2 enable && /etc/init.d/airplay2 start
 ```
 
-- 依赖（libffmpeg、libavahi、libsodium 等）会自动从官方源安装，flash 紧张的小内存设备注意容量（约 3-5 MB）
+- 依赖（libffmpeg-full、libavahi、libsodium 等）会自动从官方源安装，flash 紧张的小内存设备注意容量（约 3-5 MB）
 - airplay2 与 nqptp 需成套升级：smi 版本不匹配时 AirPlay 2 连得上但没声音
 
 ## 配置要点（LuCI → 服务 → Airplay 2）
@@ -181,28 +180,26 @@ logread -f | grep -iE 'airplay2|shairport|nqptp|alsa'
 
 排完设备仍无声，再依次确认：
 
-- `nqptp -V` 必须是 `smi11`（1.2.4 的 smi10 不行）
+- `nqptp -V` 必须是 `smi11`（官方 1.2.4 的 smi10 不行）
 - `airplay2 -h | head -6` 不能出现 `IMPORTANT NOTE`（出现即缺 fltp AAC，AirPlay 2 不可用）
 - 端口 7000 在 `LISTEN`，且与界面里填的一致
 - 隔离定位：`airplay2 -c /var/etc/airplay2-airplay2.conf --service-type=classic -v`，AirPlay 1 有声、AirPlay 2 没声就集中查前两条
 
 ### 4. menuconfig 里搜得到、菜单里看不到
 
-master 上 `FFMPEG_LIBDRM` 默认 y，而 `libdrm` 依赖 `video-support`，这条条件会传播给所有 libffmpeg 使用者（包括 `luci-app-airplay2`）：条件不满足时条目存在但被隐藏。`make menuconfig` **之前**补一行即可：
+25.12 上本包的条件只有 `@AUDIO_SUPPORT`，不要套用 master 的 `FFMPEG_LIBDRM` / `video-support` workaround（25.12 没有 `video-support` 包）：
 
 ```sh
-sed -i '/^CONFIG_PACKAGE_video-support[= ]/d' .config
-echo 'CONFIG_PACKAGE_video-support=y' >> .config
-make defconfig
+# 先看目标是否带音频能力（USB / PCI 会 select AUDIO_SUPPORT）
+grep -n 'CONFIG_AUDIO_SUPPORT' .config
+# Sound -> kmod-sound-core 也要选上
 ```
-
-一定要连 `video-support` 一起处理：只关 `FFMPEG_LIBDRM` 会被 `FFMPEG_V4L2_REQUEST`（`default y` 且 `select` 它）在 defconfig 时弹回 y。`make defconfig` 打印 qt5 / fwknop / squeezelite 的 `recursive dependency` 是这些 feed 自身的既有问题，与本包无关。
 
 ## 上游更新（自动）
 
 `.github/workflows/upstream-check.yml` 每天检查一次 shairport-sync 与 nqptp 的新 tag：
 
-- 有更新 → 改写 `PKG_VERSION` / `PKG_HASH` / `PKG_RELEASE`，同步本文件里所有写着版本号的地方（顶部版本行、安装命令里的产物名、指向上游 tag 的文档链接），推 `chore/<包>-<版本>` 分支并开 PR，再派发一次 `Build packages` 做编译验证
+- 有更新 → 改写 `PKG_VERSION` / `PKG_HASH` / `PKG_RELEASE`，同步本文件里所有写着版本号的地方（顶部版本行、安装命令里的产物名、指向上游 tag 的文档链接），推 `chore/<包>-<版本>` 分支并开 PR（base = `openwrt-25.12`），再派发一次 `Build packages` 做编译验证
 - 同一版本再检查一次时分支已存在，只刷新 PR 正文、不动分支，人工补的提交不会被覆盖
 - 没有更新 → 什么都不做，不产生空提交
 - PR 正文会列出两个包的 SMI 版本；不一致时显著提示——这是最容易漏、又必然导致"连得上但没声音"的地方
@@ -222,6 +219,7 @@ python3 scripts/check_upstream.py nqptp         # 只查某个包
 - `PKG_BUILD_DIR` 需手设为 `$(BUILD_DIR)/shairport-sync-$(PKG_VERSION)`（源码包解压目录名与 `PKG_NAME` 不一致）
 - nqptp 的 init 为 `START=98`（先于 airplay2 的 99）并带 respawn
 - shairport-sync 5.x 无法在 mbed TLS 下构建 `--with-airplay-2`，因此只保留 OpenSSL 单一构建
+- 25.12 的 `libffmpeg-full` 仍是真实包，不需要 master 上"用 `libffmpeg` 提供别名"的处理
 
 ## 许可
 

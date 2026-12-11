@@ -40,27 +40,21 @@ PKG_BUILD_PARALLEL:=1
 
 include $(INCLUDE_DIR)/package.mk
 
-# --- Audio / video feature gate -------------------------------------------
-# There have been three generations of this gate:
-#   <= 24.10   kconfig symbol AUDIO_SUPPORT          (referenced in sound.mk)
-#   master     real packages audio-support / video-support
-#   snapshots  in between: symbol gone, packages not there yet
-# A gate that does not resolve makes OpenWrt drop the package from the
-# metadata entirely (it simply does not appear in menuconfig, with no error),
-# so only apply one when this tree actually provides it.
-AIRPLAY2_AUDIO_GATE:=$(if $(shell grep -qs AUDIO_SUPPORT "$(TOPDIR)/package/kernel/linux/modules/sound.mk" && echo 1),@AUDIO_SUPPORT,)
-
-# On master libffmpeg defaults to FFMPEG_LIBDRM=y and libdrm depends on
-# video-support; OpenWrt propagates that as (!FFMPEG_LIBDRM ||
-# PACKAGE_video-support) onto every libffmpeg consumer and hides it when the
-# condition is unmet. Only select it where the package exists.
-AIRPLAY2_VIDEO_GATE:=$(if $(wildcard $(TOPDIR)/package/system/hardware-support/Makefile),+video-support,)
+# --- Audio feature gate ---------------------------------------------------
+# OpenWrt 25.12 still uses the @AUDIO_SUPPORT kconfig symbol: it is declared
+# in target/Config.in and referenced by kmod-sound-core in sound.mk.  Unlike
+# master, 25.12 has no real audio-support/video-support packages and no
+# FFMPEG_LIBDRM -> libdrm -> video-support propagation.  Adding +video-support
+# here would make the dependency unsatisfiable on 25.12.
+#
+# This Makefile is for the 25.12 branch only; the master-only gates were
+# removed when this branch was split off.
 
 define Package/airplay2
   SECTION:=sound
   CATEGORY:=Sound
   TITLE:=AirPlay and AirPlay 2 compatible audio player
-  DEPENDS:=$(AIRPLAY2_AUDIO_GATE) $(AIRPLAY2_VIDEO_GATE) \
+  DEPENDS:=@AUDIO_SUPPORT \
 	+libpthread +alsa-lib +libconfig +libdaemon +libpopt \
 	+libmosquitto +libopenssl +libavahi-client +libsoxr \
 	+libplist +libsodium +libgcrypt +libffmpeg-full +libuuid +nqptp

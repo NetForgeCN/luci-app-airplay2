@@ -21,6 +21,7 @@ jobs:
       - name: Shell syntax
         run: |
           for f in airplay2/files/airplay2.init \
+                   nqptp/files/nqptp.init \
                    luci-app-airplay2/root/etc/uci-defaults/luci-airplay2; do
             sh -n "$f"
           done

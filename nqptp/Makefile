@@ -5,9 +5,10 @@
 #
 # Shairport Sync 5.x talks to NQPTP over shared memory interface version 11
 # ("smi11"), which is only provided by NQPTP 1.2.9 or later. The nqptp in the
-# OpenWrt packages feed is 1.2.4 ("smi10") and is therefore not usable with
-# shairport-sync 5.x -- AirPlay 2 timing would fail. This package provides a
-# matching NQPTP.
+# OpenWrt 25.12 packages feed (openwrt-25.12) is still 1.2.4 ("smi10") -- the
+# same as on master -- and is therefore not usable with shairport-sync 5.x:
+# AirPlay 2 would connect but stay silent. This package provides the matching
+# NQPTP. It is NOT a master-only workaround; it is equally required on 25.12.
 #
 
 include $(TOPDIR)/rules.mk

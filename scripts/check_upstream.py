@@ -386,7 +386,8 @@ def main() -> int:
     lines.append("")
     lines.append("- [ ] 上游 `RELEASENOTES` / `CONFIGURATIONFILECHANGES5.md` 有无新增、改名的配置项需要补进 UCI / init")
     lines.append("- [ ] `DEPENDS` 是否需要补新依赖（看 configure.ac 里新加的 `--with-*`）")
-    lines.append("- [ ] 编译产物 `libffmpeg-full` 等运行时依赖仍然满足")
+    lines.append("- [ ] 编译产物 `libffmpeg-full` 等运行时依赖在 OpenWrt 25.12 上仍然满足")
+    lines.append("- [ ] 25.12 官方 feed 的 nqptp 仍是 1.2.4/smi10：本仓库自带的 nqptp 不能删，且要与 shairport-sync 的 SMI 一致")
     lines.append("")
 
     if args.dry_run:

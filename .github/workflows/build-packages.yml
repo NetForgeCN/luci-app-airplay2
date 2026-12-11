@@ -22,13 +22,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # OpenWrt master (snapshot SDK). This is the primary target: the
-          # packages follow the current development tree.
+          # OpenWrt 25.12.6 stable SDK. GHCR tags were verified against the
+          # official ghcr.io/openwrt/sdk repository: <arch>-25.12.6.
           - arch: x86_64
-            sdk: SNAPSHOT
+            sdk: 25.12.6
             publish: true
           - arch: aarch64_generic
-            sdk: SNAPSHOT
+            sdk: 25.12.6
             publish: true
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -52,7 +52,8 @@ jobs:
               set -eo pipefail
               mkdir -p /out
 
-              # snapshot images ship without the SDK to save bandwidth
+              # Release SDK images unpack the SDK into /builder; some builds
+              # still ship a setup.sh that downloads it. Handle both.
               cd /builder
               [ ! -f setup.sh ] || bash setup.sh
               SDK=$(dirname $(find /builder -maxdepth 5 -path "*/scripts/feeds" -printf "%h\n" | head -1))
@@ -84,7 +85,7 @@ jobs:
                    package/luci-app-airplay2/compile V=s -j$(nproc)
 
               echo "=== artifacts ==="
-              # 两个架构编出来的包同名（airplay2-5.8.2-r1.apk），直接把 /out 一起传上去
+              # 两个架构编出来的包同名（airplay2-5.8.2-r1.apk 等），直接把 /out 一起传上去
               # 会让后一个上传的覆盖前一个（replacesArtifacts），Release 里就只剩一个架构、
               # 而且看不出是哪个。所以架构相关的包加 _<arch> 后缀；luci-* 与架构无关，保持原名。
               #
