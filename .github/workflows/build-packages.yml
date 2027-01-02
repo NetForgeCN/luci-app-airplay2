@@ -65,9 +65,31 @@ jobs:
               set -eo pipefail
               mkdir -p /out
 
-              # snapshot images ship without the SDK to save bandwidth
+              # snapshot images ship without the SDK to save bandwidth.
+              # setup.sh uses plain wget -nv (no retries or resume); when the
+              # CDN throttles or resets a connection, that restarts the whole
+              # tarball. Keep the exact same signed download but allow resume.
               cd /builder
-              [ ! -f setup.sh ] || bash setup.sh
+              if [ -f setup.sh ]; then
+                FILE_HOST="${UPSTREAM_URL:-${FILE_HOST:-https://downloads.openwrt.org}}"
+                TARGET="${TARGET:-x86/64}"
+                VERSION_PATH="${VERSION_PATH:-snapshots}"
+                DOWNLOAD_FILE="${DOWNLOAD_FILE:-imagebuilder-.*x86_64.tar.[xz|zst]}"
+                DOWNLOAD_PATH="$VERSION_PATH/targets/$TARGET"
+                dl() { wget -c -nv -t 20 -T 60 --waitretry=2 "$@"; }
+                dl "$FILE_HOST/$DOWNLOAD_PATH/sha256sums"
+                dl "$FILE_HOST/$DOWNLOAD_PATH/sha256sums.asc"
+                gpg --import /builder/keys/*.asc && rm -rf /builder/keys/
+                gpg --with-fingerprint --verify sha256sums.asc sha256sums
+                file_name="$(grep "$DOWNLOAD_FILE" sha256sums | cut -d "*" -f 2)"
+                [ -n "$file_name" ] || { echo "No file matching $DOWNLOAD_FILE found in sha256sums" >&2; exit 1; }
+                dl "$FILE_HOST/$DOWNLOAD_PATH/$file_name"
+                grep "$file_name" sha256sums > sha256sums_min
+                sha256sum -c sha256sums_min
+                rm -vrf sha256sums{,_min,.asc} keys/
+                tar xf "$file_name" --strip=1 --no-same-owner -C .
+                rm -vrf "$file_name"
+              fi
               SDK=$(dirname $(find /builder -maxdepth 5 -path "*/scripts/feeds" -printf "%h\n" | head -1))
               echo "SDK root: $SDK"
               cd "$SDK"
