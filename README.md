@@ -198,6 +198,10 @@ make defconfig
 
 一定要连 `video-support` 一起处理：只关 `FFMPEG_LIBDRM` 会被 `FFMPEG_V4L2_REQUEST`（`default y` 且 `select` 它）在 defconfig 时弹回 y。`make defconfig` 打印 qt5 / fwknop / squeezelite 的 `recursive dependency` 是这些 feed 自身的既有问题，与本包无关。
 
+## 发版规则
+
+只在 `airplay2/Makefile` 的 `PKG_VERSION`（shairport-sync 主程序版本）更新时打 `v<版本>` tag 发布 Release；LuCI 前端、nqptp、文档或 CI 改动不发版，留在 main 由下游 `buddycompile` 的 pin 流程拾取。`Build packages` 在 tag 构建时会校验 tag 与 `PKG_VERSION` 一致。
+
 ## 上游更新（自动）
 
 `.github/workflows/upstream-check.yml` 每天检查一次 shairport-sync 与 nqptp 的新 tag：
