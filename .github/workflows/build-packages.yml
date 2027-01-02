@@ -76,7 +76,17 @@ jobs:
                 VERSION_PATH="${VERSION_PATH:-snapshots}"
                 DOWNLOAD_FILE="${DOWNLOAD_FILE:-imagebuilder-.*x86_64.tar.[xz|zst]}"
                 DOWNLOAD_PATH="$VERSION_PATH/targets/$TARGET"
-                dl() { wget -c -nv -t 20 -T 60 --waitretry=2 "$@"; }
+                # wget -c only resumes on process start; a retry inside the
+                # same process restarts from byte 0. Re-invoke wget in an
+                # outer loop so partial downloads actually accumulate.
+                dl() {
+                  for attempt in $(seq 1 40); do
+                    if wget -c -nv -t 3 -T 60 --waitretry=2 "$@"; then return 0; fi
+                    echo "download retry $attempt/40: $*" >&2
+                    sleep 2
+                  done
+                  return 1
+                }
                 dl "$FILE_HOST/$DOWNLOAD_PATH/sha256sums"
                 dl "$FILE_HOST/$DOWNLOAD_PATH/sha256sums.asc"
                 gpg --import /builder/keys/*.asc && rm -rf /builder/keys/
